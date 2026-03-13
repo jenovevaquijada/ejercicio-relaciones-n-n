@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Cine Transaccional - Sequelize N:N</title>
+    <style>
+        body { font-family: system-ui; display: flex; gap: 20px; padding: 20px; background: #f0f2f5; }
+        .col { flex: 1; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        form { margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 20px; }
+        input { display: block; width: 100%; margin: 10px 0; padding: 8px; }
+        button { background: #6200ee; color: white; border: none; padding: 10px; width: 100%; cursor: pointer; border-radius: 4px; }
+        .item { background: #f9f9f9; padding: 10px; margin: 5px 0; border-left: 4px solid #6200ee; font-size: 0.9em; }
+        small { color: #666; }
+    </style>
+</head>
+<body>
+
+    <div class="col">
+        <h3>🎥 Películas</h3>
+        <form id="formPeli">
+            <input name="titulo" placeholder="Título" required>
+            <input name="anio" type="number" placeholder="Año" required>
+            <button>Crear Película</button>
+        </form>
+        <div id="listaPelis"></div>
+    </div>
+
+    <div class="col">
+        <h3>🎭 Actores</h3>
+        <form id="formActor">
+            <input name="nombre" placeholder="Nombre" required>
+            <input name="fecha_nacimiento" type="date" required>
+            <button>Crear Actor</button>
+        </form>
+        <div id="listaActores"></div>
+    </div>
+
+    <div class="col" style="background: #e1bee7;">
+        <h3>🔗 Asignar (Transacción)</h3>
+        <form id="formAsignar">
+            <input name="pelicula_id" type="number" placeholder="ID Película" required>
+            <input name="actor_id" type="number" placeholder="ID Actor" required>
+            <button style="background: #4a148c;">Vincular Actor a Película</button>
+        </form>
+        <p><small>* Ingresa los IDs generados en las listas de la izquierda.</small></p>
+    </div>
+
+    <script>
+        const cargarTodo = async () => {
+            try {
+
+                const resP = await fetch('/peliculas');
+                const pelis = await resP.json();
+                document.getElementById('listaPelis').innerHTML = pelis.map(p => `
+                    <div class="item">
+                        <strong>ID ${p.id}: ${p.titulo}</strong> (${p.anio})<br>
+                        <small>Actores: ${p.Actors.map(a => a.nombre).join(', ') || 'Sin actores'}</small>
+                    </div>
+                `).join('');
+
+                const resA = await fetch('/actores');
+                const actores = await resA.json();
+                document.getElementById('listaActores').innerHTML = actores.map(a => `
+                    <div class="item">
+                        <strong>ID ${a.id}: ${a.nombre}</strong><br>
+                        <small>Películas: ${a.Peliculas.map(p => p.titulo).join(', ') || 'Ninguna'}</small>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error("Error al cargar datos:", error);
+            }
+        };
+
+        const manejarFormulario = (id, url, mensajeExito) => {
+            document.getElementById(id).onsubmit = async (e) => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.target));
+                
+                try {
+                    const r = await fetch(url, {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(data)
+                    });
+
+                    const result = await r.json();
+
+                    if (r.ok) {
+                        alert(`✅ ${mensajeExito}`); 
+                        e.target.reset();
+                        cargarTodo();
+                    } else {
+                        alert(`❌ Error: ${result.mensaje || 'No se pudo completar la acción'}`);
+                    }
+                } catch (error) {
+                    alert("❌ Error de conexión con el servidor");
+                }
+            };
+        };
+
+        manejarFormulario('formPeli', '/peliculas', 'Película agregada correctamente');
+        manejarFormulario('formActor', '/actores', 'Actor/Actriz agregado correctamente');
+        manejarFormulario('formAsignar', '/asignar-actor', 'Vínculo realizado exitosamente');
+
+        cargarTodo();
+    </script>
+</body>
+</html>
